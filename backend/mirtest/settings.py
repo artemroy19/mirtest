@@ -1,21 +1,20 @@
-import os
 from pathlib import Path
 import dj_database_url
-from dotenv import load_dotenv
+from mirtest.config import AppConfig
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# Загружаем переменные окружения из .env файла
-load_dotenv(BASE_DIR / ".env")
+# Централизованная конфигурация
+config = AppConfig(BASE_DIR)
 
 # Секретный ключ из переменных окружения
-SECRET_KEY = os.getenv("SECRET_KEY", "mirtest-dev-secret-key-please-change-me-to-32plus-bytes")
+SECRET_KEY = config.get("SECRET_KEY", "mirtest-dev-secret-key-please-change-me-to-32plus-bytes")
 
 # Режим отладки из переменных окружения
-DEBUG = os.getenv("DEBUG", "True") == "True"
+DEBUG = config.get_bool("DEBUG", True)
 
 # Разрешенные хосты из переменных окружения
-ALLOWED_HOSTS = [host.strip() for host in os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if host.strip()]
+ALLOWED_HOSTS = config.get_csv("ALLOWED_HOSTS", "localhost,127.0.0.1")
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -66,7 +65,7 @@ TEMPLATES = [
 WSGI_APPLICATION = "mirtest.wsgi.application"
 
 # База данных - поддержка DATABASE_URL из переменных окружения
-DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///db.sqlite3")
+DATABASE_URL = config.get("DATABASE_URL", "sqlite:///db.sqlite3")
 
 if DATABASE_URL.startswith("sqlite"):
     DATABASES = {
@@ -98,6 +97,22 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
+REDIS_URL = config.get("REDIS_URL", "")
+if REDIS_URL:
+    CACHES = {
+        "default": {
+            "BACKEND": "django_redis.cache.RedisCache",
+            "LOCATION": REDIS_URL,
+            "OPTIONS": {
+                "CLIENT_CLASS": "django_redis.client.DefaultClient",
+            },
+        }
+    }
+    SESSION_ENGINE = "django.contrib.sessions.backends.cache"
+    SESSION_CACHE_ALIAS = "default"
+else:
+    SESSION_ENGINE = "django.contrib.sessions.backends.db"
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 AUTH_USER_MODEL = "accounts.User"
 
@@ -113,16 +128,14 @@ REST_FRAMEWORK = {
 }
 
 # CORS настройки из переменных окружения
-CORS_ALLOWED_ORIGINS = os.getenv(
+CORS_ALLOWED_ORIGINS = config.get_csv(
     "CORS_ALLOWED_ORIGINS",
     "http://localhost:5173,http://127.0.0.1:5173"
-).split(",")
-CORS_ALLOWED_ORIGINS = [origin.strip() for origin in CORS_ALLOWED_ORIGINS if origin.strip()]
+)
 
-CSRF_TRUSTED_ORIGINS = os.getenv("CSRF_TRUSTED_ORIGINS", "").split(",")
-CSRF_TRUSTED_ORIGINS = [origin.strip() for origin in CSRF_TRUSTED_ORIGINS if origin.strip()]
+CSRF_TRUSTED_ORIGINS = config.get_csv("CSRF_TRUSTED_ORIGINS", "")
 
-USE_X_FORWARDED_HOST = os.getenv("USE_X_FORWARDED_HOST", "True") == "True"
+USE_X_FORWARDED_HOST = config.get_bool("USE_X_FORWARDED_HOST", True)
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
@@ -132,10 +145,10 @@ from datetime import timedelta
 
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(
-        minutes=int(os.getenv("JWT_ACCESS_TOKEN_LIFETIME_MINUTES", "30"))
+        minutes=config.get_int("JWT_ACCESS_TOKEN_LIFETIME_MINUTES", 30)
     ),
     "REFRESH_TOKEN_LIFETIME": timedelta(
-        days=int(os.getenv("JWT_REFRESH_TOKEN_LIFETIME_DAYS", "7"))
+        days=config.get_int("JWT_REFRESH_TOKEN_LIFETIME_DAYS", 7)
     ),
     "ROTATE_REFRESH_TOKENS": True,
     "BLACKLIST_AFTER_ROTATION": True,

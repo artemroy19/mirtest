@@ -17,10 +17,18 @@ services:
       timeout: 5s
       retries: 12
 
+  redis:
+    image: redis:7-alpine
+    container_name: mirtest-redis
+    restart: unless-stopped
+    expose:
+      - "6379"
+    volumes:
+      - redis_data:/data
+
   backend:
     build:
       context: ./backend
-    container_name: mirtest-backend
     restart: unless-stopped
     environment:
       SECRET_KEY: ${SECRET_KEY:-change-me-docker-secret-key}
@@ -29,16 +37,21 @@ services:
       DATABASE_URL: postgres://mirtest:${POSTGRES_PASSWORD:-mirtest_password}@postgres:5432/mirtest
       POSTGRES_HOST: postgres
       POSTGRES_PORT: 5432
+      REDIS_URL: redis://redis:6379/1
+      RELEASE_VERSION: ${RELEASE_VERSION:-local-compose}
+      DEPLOY_ENV: ${DEPLOY_ENV:-local}
       CORS_ALLOWED_ORIGINS: ${APP_ORIGINS:-http://localhost:8080,http://127.0.0.1:8080}
       CSRF_TRUSTED_ORIGINS: ${APP_ORIGINS:-http://localhost:8080,http://127.0.0.1:8080}
     volumes:
       - backend_media:/app/media
       - backend_static:/app/staticfiles
-    ports:
-      - "8000:8000"
+    expose:
+      - "8000"
     depends_on:
       postgres:
         condition: service_healthy
+      redis:
+        condition: service_started
 
   frontend:
     build:
@@ -58,5 +71,6 @@ services:
 
 volumes:
   postgres_data:
+  redis_data:
   backend_media:
   backend_static:

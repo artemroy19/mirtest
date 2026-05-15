@@ -10,6 +10,7 @@ Thumbs.db
 !.env.example
 backend/.env
 frontend/.env
+backend/config/local.yaml
 
 # Python
 __pycache__/
@@ -44,3 +45,6 @@ pnpm-debug.log*
 # Local build artifacts
 dist/
 build/
+
+docs/
+practice_reports/
